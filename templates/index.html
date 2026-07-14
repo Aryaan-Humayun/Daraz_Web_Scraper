@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daraz Product Scraper</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+  body {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  }
+  #thumbnailStrip::-webkit-scrollbar {
+    height: 6px;
+  }
+  #thumbnailStrip::-webkit-scrollbar-thumb {
+    background-color: #E2E8F0;
+    border-radius: 9999px;
+  }
+</style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-700 min-h-screen flex flex-col">
+
+<header class="bg-[#0F172A] text-white py-12 px-4 text-center">
+  <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">Daraz Product Scraper</h1>
+  <p class="text-slate-300 mt-2 text-sm md:text-base">Paste any Daraz.pk product link to extract full details</p>
+</header>
+
+<main class="flex-1 w-full max-w-6xl mx-auto px-4 pb-16">
+
+  <section class="max-w-[700px] mx-auto -mt-8 relative z-10">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4 md:p-6">
+      <form id="searchForm" class="flex flex-col sm:flex-row gap-3">
+        <label for="urlInput" class="sr-only">Daraz product URL</label>
+        <input
+          id="urlInput"
+          type="text"
+          placeholder="Paste Daraz product link here..."
+          autocomplete="off"
+          class="flex-1 rounded-lg border border-slate-200 px-4 py-3 text-base text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F85606]/40 focus:border-[#F85606] transition-all duration-300"
+        >
+        <button
+          id="submitBtn"
+          type="submit"
+          class="bg-[#F85606] hover:bg-[#e04d04] text-white font-semibold px-6 py-3 rounded-lg transition-all duration-300 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 min-w-[120px]"
+        >Search</button>
+      </form>
+      <p id="inputValidationMsg" class="hidden text-sm text-red-500 mt-2"></p>
+    </div>
+  </section>
+
+  <div class="mt-8 space-y-6">
+
+    <div id="loadingState" class="hidden bg-white rounded-xl shadow-sm p-6 space-y-6" aria-live="polite">
+      <div class="flex items-center justify-center gap-3 text-slate-500 text-sm md:text-base">
+        <svg class="animate-spin h-5 w-5 text-[#F85606]" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span>Scraping product data. This may take up to 30 seconds.</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="md:col-span-1 h-56 bg-slate-200 rounded-lg animate-pulse"></div>
+        <div class="md:col-span-2 space-y-4">
+          <div class="h-7 bg-slate-200 rounded animate-pulse w-3/4"></div>
+          <div class="h-7 bg-slate-200 rounded animate-pulse w-1/2"></div>
+          <div class="h-9 bg-slate-200 rounded animate-pulse w-32"></div>
+          <div class="space-y-2 pt-2">
+            <div class="h-4 bg-slate-200 rounded animate-pulse"></div>
+            <div class="h-4 bg-slate-200 rounded animate-pulse"></div>
+            <div class="h-4 bg-slate-200 rounded animate-pulse w-5/6"></div>
+            <div class="h-4 bg-slate-200 rounded animate-pulse w-2/3"></div>
+          </div>
+        </div>
+      </div>
+
+      <button id="cancelBtn" type="button" class="mx-auto block text-sm text-slate-500 hover:text-slate-700 underline transition-all duration-300">Cancel</button>
+    </div>
+
+    <div id="errorState" class="hidden bg-white rounded-xl shadow-sm border-l-4 border-red-500 p-6 flex flex-col sm:flex-row items-start gap-4" aria-live="polite">
+      <svg class="h-6 w-6 text-red-500 flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="13"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <div class="flex-1">
+        <p class="font-semibold text-slate-800">Something went wrong</p>
+        <p id="errorMessage" class="text-slate-500 mt-1 text-sm"></p>
+        <button id="tryAgainBtn" type="button" class="mt-4 bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-all duration-300">Try again</button>
+      </div>
+    </div>
+
+    <section id="resultsState" class="hidden space-y-6">
+
+      <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+        <p id="breadcrumbPath" class="text-xs text-slate-400 mb-2"></p>
+        <h2 id="productTitle" class="text-2xl md:text-3xl font-bold text-slate-800 leading-snug"></h2>
+        <span id="brandBadge" class="hidden inline-block mt-3 bg-slate-100 text-slate-600 text-xs font-semibold px-3 py-1 rounded-full"></span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+        <div class="lg:col-span-3 bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+          <div class="flex items-center justify-center h-[400px] bg-slate-50 rounded-lg overflow-hidden">
+            <img id="mainImage" src="" alt="Product image" class="max-h-full max-w-full object-contain transition-opacity duration-300">
+          </div>
+          <div id="thumbnailStrip" class="flex gap-2 mt-4 overflow-x-auto pb-1"></div>
+        </div>
+
+        <div class="lg:col-span-2 space-y-6">
+          <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+            <div class="flex items-baseline gap-3 flex-wrap">
+              <span id="currentPrice" class="text-3xl font-extrabold text-[#F85606]"></span>
+              <span id="originalPrice" class="hidden text-slate-400 line-through text-lg"></span>
+            </div>
+            <span id="discountBadge" class="hidden inline-block mt-2 bg-green-100 text-green-700 text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+            <a id="viewOnDarazLink" href="#" target="_blank" rel="noopener" class="mt-5 block text-center bg-[#0F172A] hover:bg-slate-800 text-white font-semibold py-3 rounded-lg transition-all duration-300">View on Daraz</a>
+          </div>
+
+          <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+            <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Seller</h3>
+            <div id="sellerInfo">
+              <p id="sellerName" class="font-semibold text-slate-800"></p>
+              <p id="sellerRating" class="text-sm text-slate-500 mt-1"></p>
+            </div>
+            <p id="noSellerMsg" class="hidden text-sm text-slate-400">Seller information not available</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+        <h3 class="text-lg font-bold text-slate-800 mb-4">Specifications</h3>
+        <div class="rounded-lg overflow-hidden border border-slate-100">
+          <table class="w-full text-sm">
+            <tbody id="specsTableBody"></tbody>
+          </table>
+        </div>
+        <p id="specsEmptyMsg" class="hidden text-sm text-slate-400">No specifications available</p>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+        <h3 class="text-lg font-bold text-slate-800 mb-4">Description</h3>
+        <div class="relative">
+          <div id="descriptionContent" class="text-sm leading-relaxed text-slate-600 overflow-hidden transition-all duration-300" style="max-height:300px"></div>
+          <div id="descriptionFade" class="hidden absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
+        </div>
+        <button id="descriptionToggleBtn" class="hidden mt-3 text-sm font-semibold text-[#F85606] hover:text-[#d64e05] transition-all duration-300">Show more</button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+        <h3 class="text-lg font-bold text-slate-800 mb-4">Ratings</h3>
+        <div id="ratingsContent" class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
+          <div class="text-center sm:text-left">
+            <p id="ratingAverage" class="text-4xl font-extrabold text-slate-800"></p>
+            <p id="ratingStars" class="text-[#F85606] text-lg mt-1"></p>
+            <p id="ratingCount" class="text-sm text-slate-400 mt-1"></p>
+          </div>
+          <div id="ratingBreakdown" class="flex-1 space-y-2 w-full"></div>
+        </div>
+        <p id="noRatingsMsg" class="hidden text-sm text-slate-400">No ratings yet</p>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-all duration-300">
+        <h3 class="text-lg font-bold text-slate-800 mb-4">Reviews</h3>
+        <div id="reviewsList" class="space-y-4"></div>
+        <p id="noReviewsMsg" class="hidden text-sm text-slate-400">No reviews yet</p>
+        <button id="reviewsToggleBtn" class="hidden mt-4 text-sm font-semibold text-[#F85606] hover:text-[#d64e05] transition-all duration-300"></button>
+      </div>
+
+    </section>
+
+  </div>
+
+</main>
+
+<footer class="text-center text-xs text-slate-400 py-8">Built for learning purposes</footer>
+
+<script>
+  let currentAbortController = null;
+  let allReviews = [];
+  let reviewsExpanded = false;
+  let descriptionExpanded = false;
+
+  function showState(state) {
+    document.getElementById('loadingState').classList.toggle('hidden', state !== 'loading');
+    document.getElementById('errorState').classList.toggle('hidden', state !== 'error');
+    document.getElementById('resultsState').classList.toggle('hidden', state !== 'results');
+
+    const isLoading = state === 'loading';
+    const submitBtn = document.getElementById('submitBtn');
+    const urlInput = document.getElementById('urlInput');
+    submitBtn.disabled = isLoading;
+    urlInput.disabled = isLoading;
+    submitBtn.innerHTML = isLoading
+      ? '<svg class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>'
+      : 'Search';
+  }
+
+  function showError(message) {
+    document.getElementById('errorMessage').textContent = message;
+    showState('error');
+  }
+
+  function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value === null || value === undefined ? '' : String(value);
+    return div.innerHTML;
+  }
+
+  function sanitizeDescriptionHtml(html) {
+    if (!html) return '';
+    return html
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/\son\w+="[^"]*"/gi, '')
+      .replace(/\son\w+='[^']*'/gi, '');
+  }
+
+  function starString(value) {
+    const rounded = Math.max(0, Math.min(5, Math.round(value || 0)));
+    return '★'.repeat(rounded) + '☆'.repeat(5 - rounded);
+  }
+
+  document.getElementById('searchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const urlInput = document.getElementById('urlInput');
+    const msg = document.getElementById('inputValidationMsg');
+    const url = urlInput.value.trim();
+
+    if (!url || !url.toLowerCase().includes('daraz.pk')) {
+      msg.textContent = 'Please enter a valid Daraz.pk product link.';
+      msg.classList.remove('hidden');
+      return;
+    }
+    msg.classList.add('hidden');
+
+    currentAbortController = new AbortController();
+    showState('loading');
+
+    try {
+      const response = await fetch('/api/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+        signal: currentAbortController.signal,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showError(data.error || 'Failed to scrape the product. Please try again.');
+        return;
+      }
+
+      renderProduct(data);
+      showState('results');
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        showState('input');
+        return;
+      }
+      showError('Could not reach the server. Please check your connection and try again.');
+    }
+  });
+
+  document.getElementById('cancelBtn').addEventListener('click', () => {
+    if (currentAbortController) currentAbortController.abort();
+  });
+
+  document.getElementById('tryAgainBtn').addEventListener('click', () => {
+    showState('input');
+    document.getElementById('urlInput').focus();
+  });
+
+  function renderProduct(product) {
+    const crumbs = product.category_breadcrumbs || [];
+    document.getElementById('breadcrumbPath').textContent = crumbs.length ? crumbs.join(' / ') : '';
+
+    document.getElementById('productTitle').textContent = product.title || 'Untitled product';
+
+    const brandBadge = document.getElementById('brandBadge');
+    if (product.brand) {
+      brandBadge.textContent = product.brand;
+      brandBadge.classList.remove('hidden');
+    } else {
+      brandBadge.classList.add('hidden');
+    }
+
+    renderGallery(product.images || []);
+
+    document.getElementById('currentPrice').textContent = product.current_price || 'Price not available';
+    const originalPriceEl = document.getElementById('originalPrice');
+    if (product.original_price) {
+      originalPriceEl.textContent = product.original_price;
+      originalPriceEl.classList.remove('hidden');
+    } else {
+      originalPriceEl.classList.add('hidden');
+    }
+
+    const discountBadge = document.getElementById('discountBadge');
+    if (product.discount_percentage) {
+      discountBadge.textContent = product.discount_percentage + ' off';
+      discountBadge.classList.remove('hidden');
+    } else {
+      discountBadge.classList.add('hidden');
+    }
+
+    document.getElementById('viewOnDarazLink').href = product.url || '#';
+
+    const sellerInfo = document.getElementById('sellerInfo');
+    const noSellerMsg = document.getElementById('noSellerMsg');
+    if (product.seller && (product.seller.name || product.seller.rating)) {
+      document.getElementById('sellerName').textContent = product.seller.name || 'Unknown seller';
+      document.getElementById('sellerRating').textContent = product.seller.rating ? ('Rating ' + product.seller.rating) : '';
+      sellerInfo.classList.remove('hidden');
+      noSellerMsg.classList.add('hidden');
+    } else {
+      sellerInfo.classList.add('hidden');
+      noSellerMsg.classList.remove('hidden');
+    }
+
+    renderSpecifications(product.specifications || []);
+    renderDescription(product.description_html || '');
+    renderRatings(product.rating);
+    renderReviews(product.reviews || []);
+  }
+
+  function setMainImage(src) {
+    const mainImage = document.getElementById('mainImage');
+    mainImage.classList.add('opacity-0');
+    setTimeout(() => {
+      mainImage.src = src;
+      mainImage.alt = 'Product image';
+      mainImage.onload = () => mainImage.classList.remove('opacity-0');
+    }, 150);
+  }
+
+  function renderGallery(images) {
+    const strip = document.getElementById('thumbnailStrip');
+    strip.innerHTML = '';
+
+    if (!images.length) {
+      const mainImage = document.getElementById('mainImage');
+      mainImage.src = '';
+      mainImage.alt = 'No image available';
+      return;
+    }
+
+    setMainImage(images[0]);
+
+    images.forEach((src, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'flex-shrink-0 w-16 h-16 rounded-lg border-2 overflow-hidden transition-all duration-300 ' +
+        (index === 0 ? 'border-[#F85606]' : 'border-transparent hover:border-[#F85606]');
+      btn.innerHTML = '<img src="' + escapeHtml(src) + '" alt="Thumbnail ' + (index + 1) + '" class="w-full h-full object-cover">';
+      btn.addEventListener('click', () => {
+        setMainImage(src);
+        Array.from(strip.children).forEach((child) => {
+          child.classList.remove('border-[#F85606]');
+          child.classList.add('border-transparent');
+        });
+        btn.classList.remove('border-transparent');
+        btn.classList.add('border-[#F85606]');
+      });
+      strip.appendChild(btn);
+    });
+  }
+
+  function renderSpecifications(specs) {
+    const tbody = document.getElementById('specsTableBody');
+    const emptyMsg = document.getElementById('specsEmptyMsg');
+    tbody.innerHTML = '';
+
+    if (!specs.length) {
+      emptyMsg.classList.remove('hidden');
+      return;
+    }
+    emptyMsg.classList.add('hidden');
+
+    specs.forEach((spec, index) => {
+      const tr = document.createElement('tr');
+      tr.className = index % 2 === 0 ? 'bg-[#F8FAFC]' : 'bg-white';
+      tr.innerHTML =
+        '<td class="px-4 py-3 font-medium text-slate-500 w-1/3 align-top">' + escapeHtml(spec.key) + '</td>' +
+        '<td class="px-4 py-3 text-slate-700">' + escapeHtml(spec.value) + '</td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderDescription(html) {
+    const container = document.getElementById('descriptionContent');
+    const toggleBtn = document.getElementById('descriptionToggleBtn');
+    const fade = document.getElementById('descriptionFade');
+    const clean = sanitizeDescriptionHtml(html);
+
+    descriptionExpanded = false;
+    container.style.maxHeight = '300px';
+    container.innerHTML = clean || '<p class="text-slate-400">No description provided.</p>';
+
+    requestAnimationFrame(() => {
+      const needsToggle = container.scrollHeight > 300;
+      toggleBtn.classList.toggle('hidden', !needsToggle);
+      fade.classList.toggle('hidden', !needsToggle);
+      toggleBtn.textContent = 'Show more';
+    });
+  }
+
+  document.getElementById('descriptionToggleBtn').addEventListener('click', () => {
+    const container = document.getElementById('descriptionContent');
+    const toggleBtn = document.getElementById('descriptionToggleBtn');
+    const fade = document.getElementById('descriptionFade');
+    descriptionExpanded = !descriptionExpanded;
+    container.style.maxHeight = descriptionExpanded ? container.scrollHeight + 'px' : '300px';
+    fade.classList.toggle('hidden', descriptionExpanded);
+    toggleBtn.textContent = descriptionExpanded ? 'Show less' : 'Show more';
+  });
+
+  function renderRatings(rating) {
+    const content = document.getElementById('ratingsContent');
+    const noRatingsMsg = document.getElementById('noRatingsMsg');
+
+    if (!rating || (!rating.average && !rating.total_ratings)) {
+      content.classList.add('hidden');
+      noRatingsMsg.classList.remove('hidden');
+      return;
+    }
+    content.classList.remove('hidden');
+    noRatingsMsg.classList.add('hidden');
+
+    document.getElementById('ratingAverage').textContent = rating.average != null ? rating.average.toFixed(1) : 'N/A';
+    document.getElementById('ratingStars').textContent = starString(rating.average || 0);
+    const totalRatings = rating.total_ratings || 0;
+    document.getElementById('ratingCount').textContent = totalRatings + (totalRatings === 1 ? ' rating' : ' ratings');
+
+    const breakdownEl = document.getElementById('ratingBreakdown');
+    breakdownEl.innerHTML = '';
+    const breakdown = rating.breakdown;
+    if (breakdown) {
+      const levels = [
+        { label: '5', value: breakdown.five || 0 },
+        { label: '4', value: breakdown.four || 0 },
+        { label: '3', value: breakdown.three || 0 },
+        { label: '2', value: breakdown.two || 0 },
+        { label: '1', value: breakdown.one || 0 },
+      ];
+      const max = Math.max(1, ...levels.map((l) => l.value));
+      levels.forEach((level) => {
+        const pct = Math.round((level.value / max) * 100);
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-3 text-sm';
+        row.innerHTML =
+          '<span class="w-3 text-slate-500">' + level.label + '</span>' +
+          '<div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">' +
+            '<div class="h-full bg-[#F85606] rounded-full transition-all duration-500" style="width:' + pct + '%"></div>' +
+          '</div>' +
+          '<span class="w-8 text-right text-slate-400">' + level.value + '</span>';
+        breakdownEl.appendChild(row);
+      });
+    }
+  }
+
+  function renderReviews(reviews) {
+    allReviews = reviews;
+    reviewsExpanded = false;
+    paintReviews();
+  }
+
+  function paintReviews() {
+    const list = document.getElementById('reviewsList');
+    const noReviewsMsg = document.getElementById('noReviewsMsg');
+    const toggleBtn = document.getElementById('reviewsToggleBtn');
+    list.innerHTML = '';
+
+    if (!allReviews.length) {
+      noReviewsMsg.classList.remove('hidden');
+      toggleBtn.classList.add('hidden');
+      return;
+    }
+    noReviewsMsg.classList.add('hidden');
+
+    const visible = reviewsExpanded ? allReviews : allReviews.slice(0, 5);
+    visible.forEach((review) => {
+      const card = document.createElement('div');
+      card.className = 'border border-slate-100 rounded-lg p-4 hover:shadow-sm transition-all duration-300';
+      card.innerHTML =
+        '<div class="flex items-center justify-between gap-3">' +
+          '<p class="font-semibold text-slate-800">' + escapeHtml(review.author || 'Anonymous') + '</p>' +
+          '<span class="text-[#F85606] text-sm">' + starString(review.stars || 0) + '</span>' +
+        '</div>' +
+        (review.date ? '<p class="text-xs text-slate-400 mt-1">' + escapeHtml(review.date) + '</p>' : '') +
+        '<p class="text-sm text-slate-600 mt-2">' + escapeHtml(review.text || '') + '</p>';
+      list.appendChild(card);
+    });
+
+    if (allReviews.length > 5) {
+      toggleBtn.classList.remove('hidden');
+      toggleBtn.textContent = reviewsExpanded
+        ? 'Show fewer reviews'
+        : 'Show all reviews (' + allReviews.length + ')';
+    } else {
+      toggleBtn.classList.add('hidden');
+    }
+  }
+
+  document.getElementById('reviewsToggleBtn').addEventListener('click', () => {
+    reviewsExpanded = !reviewsExpanded;
+    paintReviews();
+  });
+</script>
+
+</body>
+</html>
