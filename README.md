@@ -1,3 +1,13 @@
+---
+title: Daraz Product Scraper
+emoji: 🛒
+colorFrom: orange
+colorTo: red
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Daraz Product Scraper
 
 Paste any Daraz.pk product link to scrape and display full product details including title, price, images, specs, ratings, and reviews.
